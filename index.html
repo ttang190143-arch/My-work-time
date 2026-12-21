@@ -31,6 +31,16 @@ button{border:0;border-radius:11px;padding:13px 15px;font:inherit;font-weight:70
 .pill{display:inline-block;background:#dbeafe;color:#1d4ed8;padding:4px 8px;border-radius:99px;font-size:12px}
 .hidden{display:none}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.tabs button{background:#e2e8f0}.tabs button.active{background:#172554;color:white}
 .notice{font-size:12px;color:#64748b;line-height:1.5}
+.calendar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0}
+.calendar-head button{padding:9px 12px;background:#e2e8f0;color:#172033}
+.month-label{font-weight:750;font-size:17px;text-align:center;flex:1}
+.calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal-weekday{text-align:center;color:#64748b;font-size:12px;padding:6px 0;font-weight:700}
+.cal-day{min-width:0;min-height:46px;padding:6px 2px;border:1px solid #e2e8f0;border-radius:9px;background:#fff;color:#172033;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:14px}
+.cal-day.outside{opacity:.35}.cal-day.selected{background:#172554;color:white;border-color:#172554}.cal-day.today{border:2px solid #2563eb}.cal-dot{width:5px;height:5px;border-radius:50%;background:#16a34a}.cal-day.selected .cal-dot{background:#fff}
+.day-title{font-weight:750;margin:14px 0 4px}
+.active-card{border:1px solid #93c5fd;background:#eff6ff;border-radius:12px;padding:12px;margin:10px 0}
+.breakdown{font-size:13px;line-height:1.65;margin-top:8px}.breakdown div{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #dbeafe;padding:5px 0}.working-badge{display:inline-block;background:#dcfce7;color:#166534;border-radius:99px;padding:4px 8px;font-size:12px;font-weight:700}
 </style>
 </head>
 <body>
@@ -50,7 +60,14 @@ button{border:0;border-radius:11px;padding:13px 15px;font:inherit;font-weight:70
   <div class="card"><div class="row"><h3 style="margin:0">สรุปรายได้</h3><button class="secondary" id="exportBtn">ส่งออก CSV</button></div>
     <div class="grid" style="margin-top:12px"><div class="stat"><span class="small">ชั่วโมงทำงานรวม</span><b id="sumHours">0</b></div><div class="stat"><span class="small">รายได้ประมาณ</span><b id="sumPay">₩0</b></div></div>
   </div>
-  <div class="card"><h3 style="margin:0 0 8px">รายการย้อนหลัง</h3><div id="entries"><div class="small">ยังไม่มีข้อมูล</div></div></div>
+  <div class="card">
+    <div class="row"><h3 style="margin:0">ปฏิทินการทำงาน</h3><button class="secondary" id="todayBtn">วันนี้</button></div>
+    <div class="calendar-head"><button id="prevMonth" aria-label="เดือนก่อน">‹</button><div class="month-label" id="monthLabel"></div><button id="nextMonth" aria-label="เดือนถัดไป">›</button></div>
+    <div class="calendar" id="calendarGrid"></div>
+    <div class="small" style="margin-top:8px">● วันที่มีประวัติการทำงาน</div>
+    <div class="day-title" id="selectedDayTitle">รายการของวันที่เลือก</div>
+    <div id="entries"><div class="small">ยังไม่มีข้อมูล</div></div>
+  </div>
 </section>
 <section id="settingsPanel" class="hidden">
  <div class="card"><h3 style="margin-top:0">ตั้งค่าการคำนวณ</h3>
@@ -83,9 +100,51 @@ function shiftTimes(shift){return ({day0700:['07:00','19:00'],day0800:['08:00','
 $('inBtn').onclick=()=>{if(active){alert('คุณลงเวลาเข้างานอยู่แล้ว');return}let shift=$('shift').value,[startTime,endTime]=shiftTimes(shift),now=new Date(),start=scheduledDate(now,startTime);active={start:start.toISOString(),shift,scheduledEndTime:endTime};persist();render()};
 $('outBtn').onclick=()=>{if(!active){alert('ยังไม่มีเวลาเข้างาน');return}let start=new Date(active.start),end=scheduledDate(start,active.scheduledEndTime||shiftTimes(active.shift)[1]);if(end<=start)end=scheduledDate(start,active.scheduledEndTime||shiftTimes(active.shift)[1],1);let elapsed=(end-start)/3600000;let br=active.shift.startsWith('night')?+settings.nightBreak:+settings.dayBreak;let hours=Math.max(0,elapsed-br/60);let night=nightHours(start,end);let normal=Math.min(hours,+settings.normalHours),ot=Math.max(0,hours-normal);let pay=normal*settings.wage+ot*settings.wage*settings.otRate+night*settings.wage*settings.nightExtra;records.unshift({id:Date.now(),start:active.start,end:end.toISOString(),shift:active.shift,hours,night,ot,pay,breakMin:br});active=null;persist();render()};
 function nightHours(s,e){let total=0;let d=new Date(s);while(d<e){let next=new Date(d.getTime()+60000);let hr=d.getHours();if(hr>=22||hr<6)total+=1/60;d=next}return total}
+let calendarMonth=new Date();calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),1);
+let selectedDay=new Date();selectedDay=new Date(selectedDay.getFullYear(),selectedDay.getMonth(),selectedDay.getDate());
+function dayKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function renderCalendar(){
+ const grid=$('calendarGrid'),year=calendarMonth.getFullYear(),month=calendarMonth.getMonth();
+ $('monthLabel').textContent=calendarMonth.toLocaleDateString('th-TH',{month:'long',year:'numeric'});
+ const weekdays=['จ','อ','พ','พฤ','ศ','ส','อา'];
+ let html=weekdays.map(x=>`<div class="cal-weekday">${x}</div>`).join('');
+ const first=new Date(year,month,1),offset=(first.getDay()+6)%7,days=new Date(year,month+1,0).getDate();
+ const todayKey=dayKey(new Date()), selectedKey=dayKey(selectedDay);
+ const counts={};records.forEach(r=>{let k=dayKey(new Date(r.start));counts[k]=(counts[k]||0)+1});if(active){let k=dayKey(new Date(active.start));counts[k]=(counts[k]||0)+1}
+ for(let i=0;i<42;i++){
+  let date=new Date(year,month,1-offset+i),key=dayKey(date),inMonth=date.getMonth()===month;
+  let has=!!counts[key];
+  html+=`<button type="button" class="cal-day${inMonth?'':' outside'}${key===selectedKey?' selected':''}${key===todayKey?' today':''}" data-date="${key}" aria-label="${date.getDate()} ${date.toLocaleDateString('th-TH',{month:'long'})}${has?', มีประวัติ':''}"><span>${date.getDate()}</span>${has?'<i class="cal-dot"></i>':''}</button>`;
+ }
+ grid.innerHTML=html;
+ grid.querySelectorAll('[data-date]').forEach(btn=>btn.addEventListener('click',()=>{let [y,m,d]=btn.dataset.date.split('-').map(Number);selectedDay=new Date(y,m-1,d);if(selectedDay.getMonth()!==calendarMonth.getMonth())calendarMonth=new Date(y,m-1,1);renderCalendar();renderSelectedEntries()}));
+}
+function activeShiftDetails(){
+ if(!active || dayKey(new Date(active.start))!==dayKey(selectedDay)) return '';
+ const start=new Date(active.start),[st,en]=shiftTimes(active.shift);
+ const end=scheduledDate(start,en,active.shift.startsWith('night')?1:0);
+ const night=active.shift.startsWith('night');
+ const breakText=night?'23:50–00:50':'11:50–12:50';
+ const segments=night?[
+  ['19:00–22:00','3 ชม.','1.5 เท่า*'],
+  ['22:00–23:50','1 ชม. 50 นาที','2 เท่า*'],
+  ['23:50–00:50','พัก 1 ชม.','ไม่คิดค่าแรง'],
+  ['00:50–04:00','3 ชม. 10 นาที','2 เท่า*'],
+  ['04:00–06:00','2 ชม.','2.5 เท่า*'],
+  ['06:00–07:00','1 ชม.','2 เท่า*']
+ ]:[['ตามกะที่เลือก',`${Math.max(0,(end-start)/3600000-1)} ชม. สุทธิ`,'คำนวณตามวัน/OT']];
+ return `<div class="active-card"><div class="row"><b>กะที่กำลังทำงาน</b><span class="working-badge">กำลังทำงาน</span></div><div style="margin-top:8px">${shiftName(active.shift)} · ${st}–${en}${night?' (วันถัดไป)':''}</div><div class="row" style="margin-top:6px"><span class="small">เวลาพัก</span><b>${breakText}</b></div><div class="row" style="margin-top:6px"><span class="small">ชั่วโมงสุทธิตามตาราง</span><b>11 ชม.</b></div><div class="breakdown"><b>รายละเอียดช่วงเวลา (สมมติเป็นวันหยุดทั้งช่วงกะ)</b>${segments.map(x=>`<div><span>${x[0]}</span><span>${x[1]} · ${x[2]}</span></div>`).join('')}</div><div class="notice">*อัตราเป็นตัวอย่างกรณีทั้งกะเข้าเกณฑ์วันหยุดและสถานประกอบการมีลูกจ้างตั้งแต่ 5 คนขึ้นไป กะที่ข้ามเที่ยงคืนต้องแยกตรวจวันหยุดของแต่ละวันก่อนคำนวณเงินจริง</div></div>`;
+}
+function renderSelectedEntries(){
+ const key=dayKey(selectedDay),dayRecords=records.filter(r=>dayKey(new Date(r.start))===key);
+ $('selectedDayTitle').textContent=selectedDay.toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ const activeHtml=activeShiftDetails();$('entries').innerHTML=activeHtml+(dayRecords.length?dayRecords.map(r=>`<div class="entry"><div class="row"><b>${shiftName(r.shift)}</b><span class="pill">${r.hours.toFixed(2)} ชั่วโมงสุทธิ</span></div><div class="grid" style="margin-top:10px"><div class="stat"><span class="small">เวลาเข้างาน</span><b>${fmtTime(r.start)}</b></div><div class="stat"><span class="small">เวลาออกงาน</span><b>${fmtTime(r.end)}</b></div></div><div class="row" style="margin-top:10px"><span class="small">เวลาพัก</span><b>${r.breakMin??0} นาที</b></div><div class="row" style="margin-top:6px"><span class="small">OT</span><b>${r.ot.toFixed(2)} ชม.</b></div><div class="row" style="margin-top:6px"><span class="small">ชั่วโมงกลางคืน</span><b>${r.night.toFixed(2)} ชม.</b></div><div class="row" style="margin-top:8px;padding-top:8px;border-top:1px solid #e2e8f0"><b>รายได้ประมาณ</b><b>${money(r.pay)}</b></div><button class="secondary" style="margin-top:10px;padding:7px 10px;font-size:12px" onclick="delRecord(${r.id})">ลบรายการ</button></div>`).join(''):(activeHtml?'':'<div class="small">ไม่มีประวัติการทำงานในวันนี้</div>'));
+}
 function render(){ $('status').textContent=active?'กำลังทำงาน':'ยังไม่เข้างาน';$('inBtn').disabled=!!active;$('outBtn').disabled=!active;$('inBtn').style.opacity=active?.5:1;$('outBtn').style.opacity=active?1:.5;
-let total=records.reduce((a,r)=>a+r.hours,0),pay=records.reduce((a,r)=>a+r.pay,0);$('sumHours').textContent=total.toFixed(2)+' ชม.';$('sumPay').textContent=money(pay);
-$('entries').innerHTML=records.length?records.map(r=>`<div class="entry"><div class="row"><b>${fmtDate(r.start)}</b><span class="pill">${shiftName(r.shift)}</span></div><div class="small">${fmtTime(r.start)} – ${fmtTime(r.end)} · ทำงาน ${r.hours.toFixed(2)} ชม.</div><div class="row" style="margin-top:6px"><span class="small">OT ${r.ot.toFixed(2)} ชม. · กลางคืน ${r.night.toFixed(2)} ชม.</span><b>${money(r.pay)}</b></div><button class="secondary" style="margin-top:7px;padding:7px 10px;font-size:12px" onclick="delRecord(${r.id})">ลบรายการ</button></div>`).join(''):'<div class="small">ยังไม่มีข้อมูล</div>'}
+let total=records.reduce((a,r)=>a+r.hours,0),pay=records.reduce((a,r)=>a+r.pay,0);$('sumHours').textContent=total.toFixed(2)+' ชม.';$('sumPay').textContent=money(pay);renderCalendar();renderSelectedEntries()}
+$('prevMonth').onclick=()=>{calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()-1,1);renderCalendar()};
+$('nextMonth').onclick=()=>{calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+1,1);renderCalendar()};
+$('todayBtn').onclick=()=>{let n=new Date();selectedDay=new Date(n.getFullYear(),n.getMonth(),n.getDate());calendarMonth=new Date(n.getFullYear(),n.getMonth(),1);renderCalendar();renderSelectedEntries()};
 function delRecord(id){if(confirm('ลบรายการนี้หรือไม่?')){records=records.filter(x=>x.id!==id);persist();render()}}
 $('saveSettings').onclick=()=>{settings={wage:+$('wage').value,normalHours:+$('normalHours').value,otRate:+$('otRate').value,nightExtra:+$('nightExtra').value,dayBreak:+$('dayBreak').value,nightBreak:+$('nightBreak').value};localStorage.setItem('mwt_settings',JSON.stringify(settings));alert('บันทึกแล้ว');render()};
 for(let k of Object.keys(settings))$(k).value=settings[k];
