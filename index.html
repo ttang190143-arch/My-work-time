@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172554">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="My Work Time">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>My Work Time</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172033;background:#f3f6fb}
+*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);max-width:720px;margin-inline:auto}
+header{background:#172554;color:white;padding:22px 18px;border-radius:0 0 20px 20px;margin:0 -14px 16px}
+h1{font-size:23px;margin:0 0 5px} .sub{opacity:.8;font-size:13px}
+.card{background:white;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 4px 18px #1725540d}
+.clock{font-size:34px;font-weight:750;letter-spacing:1px;text-align:center;margin:8px}
+.date{text-align:center;color:#64748b;font-size:14px}
+label{display:block;font-weight:650;font-size:14px;margin:10px 0 6px}
+input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:white;font:inherit;color:#172033}
+button{border:0;border-radius:11px;padding:13px 15px;font:inherit;font-weight:700;cursor:pointer}
+.primary{background:#2563eb;color:white;width:100%;margin-top:12px}
+.secondary{background:#e2e8f0;color:#172033}
+.danger{background:#fee2e2;color:#991b1b}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:#eff6ff;border-radius:12px;padding:12px}.stat b{display:block;font-size:19px;margin-top:4px}
+.small{font-size:12px;color:#64748b}.row{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.entry{border-top:1px solid #e2e8f0;padding:12px 0}.entry:first-child{border-top:0}
+.pill{display:inline-block;background:#dbeafe;color:#1d4ed8;padding:4px 8px;border-radius:99px;font-size:12px}
+.hidden{display:none}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.tabs button{background:#e2e8f0}.tabs button.active{background:#172554;color:white}
+.notice{font-size:12px;color:#64748b;line-height:1.5}
+</style>
+</head>
+<body>
+<header><h1>My Work Time</h1><div class="sub">บันทึกเวลาเข้า–ออกงานและคำนวณรายได้</div></header>
+<div class="card">
+  <div class="clock" id="clock">--:--:--</div><div class="date" id="today"></div>
+  <label>เลือกกะของวันนี้</label>
+  <select id="shift"><option value="day">กะเช้า 07:00–19:00</option><option value="night">กะดึก 19:00–07:00</option><option value="custom">กำหนดเวลาเอง</option></select>
+  <div id="customTimes" class="grid hidden"><div><label>เริ่มงาน</label><input id="customStart" type="time" value="07:00"></div><div><label>เลิกงาน</label><input id="customEnd" type="time" value="19:00"></div></div>
+  <div class="grid"><div class="stat"><span class="small">สถานะ</span><b id="status">ยังไม่เข้างาน</b></div><div class="stat"><span class="small">เวลาทำงานสะสมวันนี้</span><b id="liveHours">0 ชม.</b></div></div>
+  <button class="primary" id="inBtn">ลงเวลาเข้างาน</button>
+  <button class="primary danger" id="outBtn">ลงเวลาออกงาน</button>
+  <div class="notice" style="margin-top:10px">ระบบบันทึกเวลาในอุปกรณ์นี้โดยอัตโนมัติ หากลบข้อมูลเว็บไซต์หรือเปลี่ยนเครื่อง ประวัติอาจไม่ตามไปด้วย</div>
+</div>
+<div class="tabs"><button class="active" data-tab="history">ประวัติ</button><button data-tab="settings">ตั้งค่า</button></div>
+<section id="historyPanel">
+  <div class="card"><div class="row"><h3 style="margin:0">สรุปรายได้</h3><button class="secondary" id="exportBtn">ส่งออก CSV</button></div>
+    <div class="grid" style="margin-top:12px"><div class="stat"><span class="small">ชั่วโมงทำงานรวม</span><b id="sumHours">0</b></div><div class="stat"><span class="small">รายได้ประมาณ</span><b id="sumPay">₩0</b></div></div>
+  </div>
+  <div class="card"><h3 style="margin:0 0 8px">รายการย้อนหลัง</h3><div id="entries"><div class="small">ยังไม่มีข้อมูล</div></div></div>
+</section>
+<section id="settingsPanel" class="hidden">
+ <div class="card"><h3 style="margin-top:0">ตั้งค่าการคำนวณ</h3>
+  <label>ค่าแรงต่อชั่วโมง (วอน)</label><input id="wage" type="number" min="0" step="10" value="10320">
+  <label>ชั่วโมงปกติต่อกะ (ใช้ประเมิน OT)</label><input id="normalHours" type="number" min="0" step=".5" value="8">
+  <label>ตัวคูณ OT</label><input id="otRate" type="number" min="1" step=".1" value="1.5">
+  <label>ค่ากะกลางคืนเพิ่ม (ตัวคูณส่วนเพิ่ม)</label><input id="nightExtra" type="number" min="0" step=".1" value=".5">
+  <label>พักกะเช้า (นาที)</label><input id="dayBreak" type="number" min="0" value="60">
+  <label>พักกะดึก (นาที)</label><input id="nightBreak" type="number" min="0" value="60">
+  <button class="primary" id="saveSettings">บันทึกการตั้งค่า</button>
+  <p class="notice">ค่าเริ่มต้น ₩10,320 เป็นค่าแรงขั้นต่ำเกาหลีใต้ปี 2026 ไม่จำเป็นต้องเท่ากับค่าแรงจริงของคุณ การคิด OT/กลางคืนเป็นค่าประมาณเพื่อช่วยบันทึก ไม่ใช่การวินิจฉัยสิทธิค่าจ้างตามกฎหมายแรงงาน</p>
+ </div>
+</section>
+<script>
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+let records=load('mwt_records',[]);
+let settings=load('mwt_settings',{wage:10320,normalHours:8,otRate:1.5,nightExtra:.5,dayBreak:60,nightBreak:60});
+let active=load('mwt_active',null);
+function persist(){localStorage.setItem('mwt_records',JSON.stringify(records));localStorage.setItem('mwt_active',JSON.stringify(active))}
+function fmtDate(d){return new Date(d).toLocaleDateString('th-TH',{year:'numeric',month:'short',day:'numeric'})}
+function fmtTime(d){return new Date(d).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})}
+function money(n){return '₩'+Math.round(n).toLocaleString('en-US')}
+function tick(){let n=new Date();$('clock').textContent=n.toLocaleTimeString('th-TH');$('today').textContent=n.toLocaleDateString('th-TH',{weekday:'long',year:'numeric',month:'long',day:'numeric'});if(active){let h=(n-new Date(active.start))/3600000;$('liveHours').textContent=Math.max(0,h).toFixed(2)+' ชม.'}}
+setInterval(tick,1000);tick();
+$('shift').value='day';$('shift').onchange=()=> $('customTimes').classList.toggle('hidden',$('shift').value!=='custom');
+function shiftName(){return $('shift').value==='night'?'กะดึก':$('shift').value==='custom'?'กำหนดเอง':'กะเช้า'}
+$('inBtn').onclick=()=>{if(active){alert('คุณลงเวลาเข้างานอยู่แล้ว');return}active={start:new Date().toISOString(),shift:$('shift').value,customStart:$('customStart').value,customEnd:$('customEnd').value};persist();render()};
+$('outBtn').onclick=()=>{if(!active){alert('ยังไม่มีเวลาเข้างาน');return}let end=new Date(),start=new Date(active.start),elapsed=(end-start)/3600000;let br=active.shift==='night'?+settings.nightBreak:active.shift==='day'?+settings.dayBreak:0;let hours=Math.max(0,elapsed-br/60);let night=nightHours(start,end);let normal=Math.min(hours,+settings.normalHours),ot=Math.max(0,hours-normal);let pay=normal*settings.wage+ot*settings.wage*settings.otRate+night*settings.wage*settings.nightExtra;records.unshift({id:Date.now(),start:active.start,end:end.toISOString(),shift:active.shift,hours,night,ot,pay,breakMin:br});active=null;persist();render()};
+function nightHours(s,e){let total=0;let d=new Date(s);while(d<e){let next=new Date(d.getTime()+60000);let hr=d.getHours();if(hr>=22||hr<6)total+=1/60;d=next}return total}
+function render(){ $('status').textContent=active?'กำลังทำงาน':'ยังไม่เข้างาน';$('inBtn').disabled=!!active;$('outBtn').disabled=!active;$('inBtn').style.opacity=active?.5:1;$('outBtn').style.opacity=active?1:.5;
+let total=records.reduce((a,r)=>a+r.hours,0),pay=records.reduce((a,r)=>a+r.pay,0);$('sumHours').textContent=total.toFixed(2)+' ชม.';$('sumPay').textContent=money(pay);
+$('entries').innerHTML=records.length?records.map(r=>`<div class="entry"><div class="row"><b>${fmtDate(r.start)}</b><span class="pill">${r.shift==='night'?'กะดึก':r.shift==='day'?'กะเช้า':'กำหนดเอง'}</span></div><div class="small">${fmtTime(r.start)} – ${fmtTime(r.end)} · ทำงาน ${r.hours.toFixed(2)} ชม.</div><div class="row" style="margin-top:6px"><span class="small">OT ${r.ot.toFixed(2)} ชม. · กลางคืน ${r.night.toFixed(2)} ชม.</span><b>${money(r.pay)}</b></div><button class="secondary" style="margin-top:7px;padding:7px 10px;font-size:12px" onclick="delRecord(${r.id})">ลบรายการ</button></div>`).join(''):'<div class="small">ยังไม่มีข้อมูล</div>'}
+function delRecord(id){if(confirm('ลบรายการนี้หรือไม่?')){records=records.filter(x=>x.id!==id);persist();render()}}
+$('saveSettings').onclick=()=>{settings={wage:+$('wage').value,normalHours:+$('normalHours').value,otRate:+$('otRate').value,nightExtra:+$('nightExtra').value,dayBreak:+$('dayBreak').value,nightBreak:+$('nightBreak').value};localStorage.setItem('mwt_settings',JSON.stringify(settings));alert('บันทึกแล้ว');render()};
+for(let k of Object.keys(settings))$(k).value=settings[k];
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));b.classList.add('active');$('historyPanel').classList.toggle('hidden',b.dataset.tab!=='history');$('settingsPanel').classList.toggle('hidden',b.dataset.tab!=='settings')});
+$('exportBtn').onclick=()=>{let rows=[['วันที่','กะ','เข้างาน','ออกงาน','ชั่วโมง','OT','ชั่วโมงกลางคืน','รายได้ประมาณ'],...records.map(r=>[fmtDate(r.start),r.shift,fmtTime(r.start),fmtTime(r.end),r.hours.toFixed(2),r.ot.toFixed(2),r.night.toFixed(2),Math.round(r.pay)])];let csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='my-work-time.csv';a.click();URL.revokeObjectURL(a.href)};
+render();
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body></html>
