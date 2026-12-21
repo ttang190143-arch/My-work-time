@@ -43,7 +43,7 @@ button{border:0;border-radius:11px;padding:13px 15px;font:inherit;font-weight:70
   <div class="grid"><div class="stat"><span class="small">สถานะ</span><b id="status">ยังไม่เข้างาน</b></div><div class="stat"><span class="small">เวลาทำงานสะสมวันนี้</span><b id="liveHours">0 ชม.</b></div></div>
   <button class="primary" id="inBtn">ลงเวลาเข้างาน</button>
   <button class="primary danger" id="outBtn">ลงเวลาออกงาน</button>
-  <div class="notice" style="margin-top:10px">ระบบบันทึกเวลาในอุปกรณ์นี้โดยอัตโนมัติ หากลบข้อมูลเว็บไซต์หรือเปลี่ยนเครื่อง ประวัติอาจไม่ตามไปด้วย</div>
+  <div class="notice" style="margin-top:10px">ระบบใช้เวลาตามตารางกะที่เลือกแบบตายตัว เช่น กะ 07:00–19:00 จะบันทึกเข้างาน 07:00 และออกงาน 19:00 แม้กดก่อนหรือหลังเวลาเล็กน้อย ไม่ปัดเศษตามเวลาที่กด · ระบบบันทึกเวลาในอุปกรณ์นี้โดยอัตโนมัติ หากลบข้อมูลเว็บไซต์หรือเปลี่ยนเครื่อง ประวัติอาจไม่ตามไปด้วย</div>
 </div>
 <div class="tabs"><button class="active" data-tab="history">ประวัติ</button><button data-tab="settings">ตั้งค่า</button></div>
 <section id="historyPanel">
@@ -78,8 +78,10 @@ function tick(){let n=new Date();$('clock').textContent=n.toLocaleTimeString('th
 setInterval(tick,1000);tick();
 $('shift').value='day0700';
 function shiftName(v){return ({day0700:'กะเช้า 07:00–19:00',day0800:'กะเช้า 08:00–20:00',night1900:'กะดึก 19:00–07:00',night2000:'กะดึก 20:00–08:00'})[v]||'ไม่ระบุ'}
-$('inBtn').onclick=()=>{if(active){alert('คุณลงเวลาเข้างานอยู่แล้ว');return}active={start:new Date().toISOString(),shift:$('shift').value,customStart:$('customStart').value,customEnd:$('customEnd').value};persist();render()};
-$('outBtn').onclick=()=>{if(!active){alert('ยังไม่มีเวลาเข้างาน');return}let end=new Date(),start=new Date(active.start),elapsed=(end-start)/3600000;let br=active.shift.startsWith('night')?+settings.nightBreak:+settings.dayBreak;let hours=Math.max(0,elapsed-br/60);let night=nightHours(start,end);let normal=Math.min(hours,+settings.normalHours),ot=Math.max(0,hours-normal);let pay=normal*settings.wage+ot*settings.wage*settings.otRate+night*settings.wage*settings.nightExtra;records.unshift({id:Date.now(),start:active.start,end:end.toISOString(),shift:active.shift,hours,night,ot,pay,breakMin:br});active=null;persist();render()};
+function scheduledDate(base,hhmm,addDay=0){let [h,m]=hhmm.split(':').map(Number);return new Date(base.getFullYear(),base.getMonth(),base.getDate()+addDay,h,m,0,0)}
+function shiftTimes(shift){return ({day0700:['07:00','19:00'],day0800:['08:00','20:00'],night1900:['19:00','07:00'],night2000:['20:00','08:00']})[shift]||['07:00','19:00']}
+$('inBtn').onclick=()=>{if(active){alert('คุณลงเวลาเข้างานอยู่แล้ว');return}let shift=$('shift').value,[startTime,endTime]=shiftTimes(shift),now=new Date(),start=scheduledDate(now,startTime);active={start:start.toISOString(),shift,scheduledEndTime:endTime};persist();render()};
+$('outBtn').onclick=()=>{if(!active){alert('ยังไม่มีเวลาเข้างาน');return}let start=new Date(active.start),end=scheduledDate(start,active.scheduledEndTime||shiftTimes(active.shift)[1]);if(end<=start)end=scheduledDate(start,active.scheduledEndTime||shiftTimes(active.shift)[1],1);let elapsed=(end-start)/3600000;let br=active.shift.startsWith('night')?+settings.nightBreak:+settings.dayBreak;let hours=Math.max(0,elapsed-br/60);let night=nightHours(start,end);let normal=Math.min(hours,+settings.normalHours),ot=Math.max(0,hours-normal);let pay=normal*settings.wage+ot*settings.wage*settings.otRate+night*settings.wage*settings.nightExtra;records.unshift({id:Date.now(),start:active.start,end:end.toISOString(),shift:active.shift,hours,night,ot,pay,breakMin:br});active=null;persist();render()};
 function nightHours(s,e){let total=0;let d=new Date(s);while(d<e){let next=new Date(d.getTime()+60000);let hr=d.getHours();if(hr>=22||hr<6)total+=1/60;d=next}return total}
 function render(){ $('status').textContent=active?'กำลังทำงาน':'ยังไม่เข้างาน';$('inBtn').disabled=!!active;$('outBtn').disabled=!active;$('inBtn').style.opacity=active?.5:1;$('outBtn').style.opacity=active?1:.5;
 let total=records.reduce((a,r)=>a+r.hours,0),pay=records.reduce((a,r)=>a+r.pay,0);$('sumHours').textContent=total.toFixed(2)+' ชม.';$('sumPay').textContent=money(pay);
