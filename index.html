@@ -41,6 +41,7 @@ button{border:0;border-radius:11px;padding:13px 15px;font:inherit;font-weight:70
 .day-title{font-weight:750;margin:14px 0 4px}
 .active-card{border:1px solid #93c5fd;background:#eff6ff;border-radius:12px;padding:12px;margin:10px 0}
 .breakdown{font-size:13px;line-height:1.65;margin-top:8px}.breakdown div{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #dbeafe;padding:5px 0}.working-badge{display:inline-block;background:#dcfce7;color:#166534;border-radius:99px;padding:4px 8px;font-size:12px;font-weight:700}
+.monthly-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.monthly-line{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid #e2e8f0;font-size:13px}.net{background:#dcfce7;border-radius:12px;padding:12px;font-weight:800;font-size:19px;color:#166534}
 </style>
 </head>
 <body>
@@ -60,6 +61,25 @@ button{border:0;border-radius:11px;padding:13px 15px;font:inherit;font-weight:70
   <div class="card"><div class="row"><h3 style="margin:0">สรุปรายได้</h3><button class="secondary" id="exportBtn">ส่งออก CSV</button></div>
     <div class="grid" style="margin-top:12px"><div class="stat"><span class="small">ชั่วโมงทำงานรวม</span><b id="sumHours">0</b></div><div class="stat"><span class="small">รายได้ประมาณ</span><b id="sumPay">₩0</b></div></div>
   </div>
+  <div class="card" id="monthlyCard">
+    <div class="row"><h3 style="margin:0">สรุปเงินเดือนรายเดือน</h3><input id="payMonth" type="month" style="width:auto;max-width:155px;padding:8px"></div>
+    <div class="monthly-grid" style="margin-top:12px">
+      <div class="stat"><span class="small">รายได้รวมก่อนหัก</span><b id="monthGross">₩0</b></div>
+      <div class="stat"><span class="small">ชั่วโมงทำงาน</span><b id="monthHours">0 ชม.</b></div>
+    </div>
+    <div style="margin-top:10px"><b>รายการหักโดยประมาณ</b>
+      <div class="monthly-line"><span>국민연금 4.75%</span><b id="dedPension">₩0</b></div>
+      <div class="monthly-line"><span>건강보험 3.595%</span><b id="dedHealth">₩0</b></div>
+      <div class="monthly-line"><span>장기요양보험 0.4724%</span><b id="dedCare">₩0</b></div>
+      <div class="monthly-line"><span>고용보험 0.9%</span><b id="dedEmployment">₩0</b></div>
+      <div class="monthly-line"><span>근로소득세 (กรอกยอดจากสลิป/ตารางภาษี)</span><b id="dedTax">₩0</b></div>
+      <div class="monthly-line"><span>지방소득세 (10% ของภาษีเงินได้)</span><b id="dedLocalTax">₩0</b></div>
+      <div class="monthly-line"><b>รวมหัก</b><b id="dedTotal">₩0</b></div>
+    </div>
+    <div class="net" style="margin-top:10px">เงินสุทธิประมาณ <span id="monthNet">₩0</span></div>
+    <button class="secondary" id="syncMonthlyBtn" style="width:100%;margin-top:10px">ส่งสรุปเดือนนี้ไป Google Sheets</button>
+    <div class="notice" style="margin-top:8px">คำนวณจากรายการที่บันทึกในแอปและอัตราประกันลูกจ้างปี 2026 เบี้ยประกันจริงอาจใช้ฐาน/เพดานเงินเดือนตามกฎของแต่ละกองทุน ส่วนภาษีเงินได้ต้องอิงตาราง 간이세액표 และจำนวนผู้พึ่งพิง จึงให้กรอกยอดภาษีจริงจากสลิปเงินเดือนในหน้า “ตั้งค่า”</div>
+  </div>
   <div class="card">
     <div class="row"><h3 style="margin:0">ปฏิทินการทำงาน</h3><button class="secondary" id="todayBtn">วันนี้</button></div>
     <div class="calendar-head"><button id="prevMonth" aria-label="เดือนก่อน">‹</button><div class="month-label" id="monthLabel"></div><button id="nextMonth" aria-label="เดือนถัดไป">›</button></div>
@@ -77,42 +97,29 @@ button{border:0;border-radius:11px;padding:13px 15px;font:inherit;font-weight:70
   <label>ค่ากะกลางคืนเพิ่ม (ตัวคูณส่วนเพิ่ม)</label><input id="nightExtra" type="number" min="0" step=".1" value=".5">
   <label>พักกะเช้า (นาที)</label><input id="dayBreak" type="number" min="0" value="60">
   <label>พักกะดึก (นาที)</label><input id="nightBreak" type="number" min="0" value="60">
-  <label>Google Sheets Web App URL</label><input id="sheetsUrl" type="url" placeholder="วาง URL ที่ลงท้ายด้วย /exec"><div class="notice">เมื่อกดลงเวลาเข้างานหรือออกงาน ระบบจะส่งข้อมูลไปยัง Google Sheets อัตโนมัติ</div>
+  <label>ภาษีเงินได้หัก ณ ที่จ่ายรายเดือน (근로소득세) วอน</label><input id="incomeTax" type="number" min="0" step="1" value="0"><div class="notice">ใส่ยอดภาษีจากสลิปเงินเดือนหรือ 간이세액표; ภาษีท้องถิ่นจะคำนวณเพิ่ม 10% ให้อัตโนมัติ</div>
+  <label>Google Sheets Web App URL</label><input id="sheetsUrl" type="url" placeholder="วาง URL ที่ลงท้ายด้วย /exec"><div class="notice">เมื่อกดลงเวลาออกงาน ระบบจะส่งสรุปกะ ชั่วโมงทำงาน OT ชั่วโมงกลางคืน และรายได้ไปยัง Google Sheets อัตโนมัติ</div>
   <div class="small" id="sheetsSyncStatus" style="margin-top:8px"></div>
   <button class="primary" id="saveSettings">บันทึกการตั้งค่า</button>
   <p class="notice">ค่าเริ่มต้น ₩10,320 เป็นค่าแรงขั้นต่ำเกาหลีใต้ปี 2026 ไม่จำเป็นต้องเท่ากับค่าแรงจริงของคุณ การคิด OT/กลางคืนเป็นค่าประมาณเพื่อช่วยบันทึก ไม่ใช่การวินิจฉัยสิทธิค่าจ้างตามกฎหมายแรงงาน</p>
  </div>
 </section>
 <script>
-const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbz7jUE11jPcAzfwCTGQfxhdJglrzOqTB7t2p1xbLVB2rXW6nI-246ZQ0sapQSUd7t6c1g/exec';
 const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 let records=load('mwt_records',[]);
-let settings=load('mwt_settings',{wage:10320,normalHours:8,otRate:1.5,nightExtra:.5,dayBreak:60,nightBreak:60});
+let settings=load('mwt_settings',{wage:10320,normalHours:8,otRate:1.5,nightExtra:.5,dayBreak:60,nightBreak:60,incomeTax:0});
 let active=load('mwt_active',null);
-let sheetsUrl=localStorage.getItem('mwt_sheets_url')||DEFAULT_SHEETS_URL;
-
-function sendWorkTimeToSheets(payload){
- const url=(sheetsUrl||DEFAULT_SHEETS_URL).trim();
- if(!url){return;}
- fetch(url,{
-   method:'POST',
-   mode:'no-cors',
-   headers:{'Content-Type':'text/plain;charset=utf-8'},
-   body:JSON.stringify({
-     timestamp:new Date().toISOString(),
-     ...payload
-   })
- })
- .then(()=>{
-   localStorage.setItem('mwt_last_sheets_sync',new Date().toISOString());
-   if($('sheetsSyncStatus'))$('sheetsSyncStatus').textContent='ส่งคำขอซิงก์ล่าสุด: '+new Date().toLocaleString('th-TH');
- })
- .catch(()=>{
-   alert('ส่งข้อมูลไป Google Sheets ไม่สำเร็จ กรุณาตรวจสอบ URL และอินเทอร์เน็ต');
- });
+let sheetsUrl=localStorage.getItem('mwt_sheets_url')||'';
+const nowMonth=new Date();$('payMonth').value=nowMonth.getFullYear()+'-'+String(nowMonth.getMonth()+1).padStart(2,'0');
+function sendRecordToSheets(r){
+ const url=(sheetsUrl||'').trim();
+ if(!url){alert('ยังไม่ได้ตั้งค่า Google Sheets URL กรุณาไปที่ ตั้งค่า แล้ววาง Web App URL ก่อน');return;}
+ const payload={event:'ออกงาน',loggedAt:new Date().toISOString(),shift:shiftName(r.shift),start:r.start,end:r.end,hours:r.hours,ot:r.ot,night:r.night,pay:r.pay,breakMin:r.breakMin,id:r.id};
+ fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)})
+  .then(()=>{localStorage.setItem('mwt_last_sheets_sync',new Date().toISOString());$('sheetsSyncStatus').textContent='ส่งคำขอซิงก์ล่าสุด: '+new Date().toLocaleString('th-TH');})
+  .catch(()=>{alert('ส่งข้อมูลไป Google Sheets ไม่สำเร็จ กรุณาตรวจสอบ URL และอินเทอร์เน็ต');});
 }
-
 function persist(){localStorage.setItem('mwt_records',JSON.stringify(records));localStorage.setItem('mwt_active',JSON.stringify(active))}
 function fmtDate(d){return new Date(d).toLocaleDateString('th-TH',{year:'numeric',month:'short',day:'numeric'})}
 function fmtTime(d){return new Date(d).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})}
@@ -123,48 +130,8 @@ $('shift').value='day0700';
 function shiftName(v){return ({day0700:'กะเช้า 07:00–19:00',day0800:'กะเช้า 08:00–20:00',night1900:'กะดึก 19:00–07:00',night2000:'กะดึก 20:00–08:00'})[v]||'ไม่ระบุ'}
 function scheduledDate(base,hhmm,addDay=0){let [h,m]=hhmm.split(':').map(Number);return new Date(base.getFullYear(),base.getMonth(),base.getDate()+addDay,h,m,0,0)}
 function shiftTimes(shift){return ({day0700:['07:00','19:00'],day0800:['08:00','20:00'],night1900:['19:00','07:00'],night2000:['20:00','08:00']})[shift]||['07:00','19:00']}
-
-$('inBtn').onclick=()=>{
- if(active){alert('คุณลงเวลาเข้างานอยู่แล้ว');return}
- let shift=$('shift').value,[startTime,endTime]=shiftTimes(shift),now=new Date(),start=scheduledDate(now,startTime);
- active={start:start.toISOString(),shift,scheduledEndTime:endTime};
- persist();render();
- sendWorkTimeToSheets({
-   action:'เข้างาน',
-   checkIn:fmtDate(start)+' '+fmtTime(start),
-   checkOut:'',
-   otHours:'',
-   nightHours:'',
-   estimatedPay:'',
-   note:shiftName(shift)
- });
-};
-
-$('outBtn').onclick=()=>{
- if(!active){alert('ยังไม่มีเวลาเข้างาน');return}
- let start=new Date(active.start),end=scheduledDate(start,active.scheduledEndTime||shiftTimes(active.shift)[1]);
- if(end<=start)end=scheduledDate(start,active.scheduledEndTime||shiftTimes(active.shift)[1],1);
- let elapsed=(end-start)/3600000;
- let br=active.shift.startsWith('night')?+settings.nightBreak:+settings.dayBreak;
- let hours=Math.max(0,elapsed-br/60);
- let night=nightHours(start,end);
- let normal=Math.min(hours,+settings.normalHours),ot=Math.max(0,hours-normal);
- let pay=normal*settings.wage+ot*settings.wage*settings.otRate+night*settings.wage*settings.nightExtra;
- records.unshift({id:Date.now(),start:active.start,end:end.toISOString(),shift:active.shift,hours,night,ot,pay,breakMin:br});
- const r=records[0];
- active=null;
- persist();render();
- sendWorkTimeToSheets({
-   action:'ออกงาน',
-   checkIn:fmtDate(r.start)+' '+fmtTime(r.start),
-   checkOut:fmtDate(r.end)+' '+fmtTime(r.end),
-   otHours:Number(r.ot.toFixed(2)),
-   nightHours:Number(r.night.toFixed(2)),
-   estimatedPay:Math.round(r.pay),
-   note:`${shiftName(r.shift)} | สุทธิ ${r.hours.toFixed(2)} ชม. | พัก ${r.breakMin} นาที`
- });
-};
-
+$('inBtn').onclick=()=>{if(active){alert('คุณลงเวลาเข้างานอยู่แล้ว');return}let shift=$('shift').value,[startTime,endTime]=shiftTimes(shift),now=new Date(),start=scheduledDate(now,startTime);active={start:start.toISOString(),shift,scheduledEndTime:endTime};persist();render()};
+$('outBtn').onclick=()=>{if(!active){alert('ยังไม่มีเวลาเข้างาน');return}let start=new Date(active.start),end=scheduledDate(start,active.scheduledEndTime||shiftTimes(active.shift)[1]);if(end<=start)end=scheduledDate(start,active.scheduledEndTime||shiftTimes(active.shift)[1],1);let elapsed=(end-start)/3600000;let br=active.shift.startsWith('night')?+settings.nightBreak:+settings.dayBreak;let hours=Math.max(0,elapsed-br/60);let night=nightHours(start,end);let normal=Math.min(hours,+settings.normalHours),ot=Math.max(0,hours-normal);let pay=normal*settings.wage+ot*settings.wage*settings.otRate+night*settings.wage*settings.nightExtra;records.unshift({id:Date.now(),start:active.start,end:end.toISOString(),shift:active.shift,hours,night,ot,pay,breakMin:br});const savedRecord=records[0];active=null;persist();render();sendRecordToSheets(savedRecord)};
 function nightHours(s,e){let total=0;let d=new Date(s);while(d<e){let next=new Date(d.getTime()+60000);let hr=d.getHours();if(hr>=22||hr<6)total+=1/60;d=next}return total}
 let calendarMonth=new Date();calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),1);
 let selectedDay=new Date();selectedDay=new Date(selectedDay.getFullYear(),selectedDay.getMonth(),selectedDay.getDate());
@@ -183,7 +150,7 @@ function renderCalendar(){
   html+=`<button type="button" class="cal-day${inMonth?'':' outside'}${key===selectedKey?' selected':''}${key===todayKey?' today':''}" data-date="${key}" aria-label="${date.getDate()} ${date.toLocaleDateString('th-TH',{month:'long'})}${has?', มีประวัติ':''}"><span>${date.getDate()}</span>${has?'<i class="cal-dot"></i>':''}</button>`;
  }
  grid.innerHTML=html;
- grid.querySelectorAll('[data-date]').forEach(btn=>btn.addEventListener('click',()=>{let [y,m,d]=btn.dataset.date.split('-').map(Number);selectedDay=new Date(y,m-1,d);if(selectedDay.getMonth()!==calendarMonth.getMonth())calendarMonth=new Date(y,m-1,1);renderCalendar();renderSelectedEntries()}));
+ grid.querySelectorAll('[data-date]').forEach(btn=>btn.addEventListener('click',()=>{let [y,m,d]=btn.dataset.date.split('-').map(Number);selectedDay=new Date(y,m-1,d);if(selectedDay.getMonth()!==calendarMonth.getMonth())calendarMonth=new Date(y,m-1,1);renderCalendar();renderSelectedEntries();renderMonthly()}));
 }
 function activeShiftDetails(){
  if(!active || dayKey(new Date(active.start))!==dayKey(selectedDay)) return '';
@@ -206,14 +173,26 @@ function renderSelectedEntries(){
  $('selectedDayTitle').textContent=selectedDay.toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
  const activeHtml=activeShiftDetails();$('entries').innerHTML=activeHtml+(dayRecords.length?dayRecords.map(r=>`<div class="entry"><div class="row"><b>${shiftName(r.shift)}</b><span class="pill">${r.hours.toFixed(2)} ชั่วโมงสุทธิ</span></div><div class="grid" style="margin-top:10px"><div class="stat"><span class="small">เวลาเข้างาน</span><b>${fmtTime(r.start)}</b></div><div class="stat"><span class="small">เวลาออกงาน</span><b>${fmtTime(r.end)}</b></div></div><div class="row" style="margin-top:10px"><span class="small">เวลาพัก</span><b>${r.breakMin??0} นาที</b></div><div class="row" style="margin-top:6px"><span class="small">OT</span><b>${r.ot.toFixed(2)} ชม.</b></div><div class="row" style="margin-top:6px"><span class="small">ชั่วโมงกลางคืน</span><b>${r.night.toFixed(2)} ชม.</b></div><div class="row" style="margin-top:8px;padding-top:8px;border-top:1px solid #e2e8f0"><b>รายได้ประมาณ</b><b>${money(r.pay)}</b></div><button class="secondary" style="margin-top:10px;padding:7px 10px;font-size:12px" onclick="delRecord(${r.id})">ลบรายการ</button></div>`).join(''):(activeHtml?'':'<div class="small">ไม่มีประวัติการทำงานในวันนี้</div>'));
 }
+function monthlyData(){
+ const month=$('payMonth').value||new Date().toISOString().slice(0,7);
+ const list=records.filter(r=>{const d=new Date(r.start);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')===month});
+ const gross=list.reduce((a,r)=>a+(+r.pay||0),0),hours=list.reduce((a,r)=>a+(+r.hours||0),0);
+ const [yy,mm]=month.split('-').map(Number),cap=mm<=6?6370000:6590000;
+ const pension=Math.min(gross,cap)*.0475,health=gross*.03595,care=gross*.004724,employment=gross*.009;
+ const tax=Math.max(0,+settings.incomeTax||0),localTax=tax*.10,total=pension+health+care+employment+tax+localTax;
+ return {month,gross,hours,pension,health,care,employment,tax,localTax,total,net:gross-total,shifts:list.length};
+}
+function renderMonthly(){const m=monthlyData();$('monthGross').textContent=money(m.gross);$('monthHours').textContent=m.hours.toFixed(2)+' ชม.';[['dedPension',m.pension],['dedHealth',m.health],['dedCare',m.care],['dedEmployment',m.employment],['dedTax',m.tax],['dedLocalTax',m.localTax],['dedTotal',m.total],['monthNet',m.net]].forEach(([id,v])=>$(id).textContent=money(v));}
+function syncMonthly(){const m=monthlyData();const url=(sheetsUrl||'').trim();if(!url){alert('กรุณาตั้งค่า Google Sheets Web App URL ก่อน');return;}fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({type:'monthlySummary',...m,wage:+settings.wage,createdAt:new Date().toISOString()})}).then(()=>alert('ส่งคำขอสรุปรายเดือนไป Google Sheets แล้ว')).catch(()=>alert('ส่งไม่สำเร็จ กรุณาตรวจ URL และอินเทอร์เน็ต'));}
+$('payMonth').addEventListener('change',renderMonthly);$('syncMonthlyBtn').addEventListener('click',syncMonthly);
 function render(){ $('status').textContent=active?'กำลังทำงาน':'ยังไม่เข้างาน';$('inBtn').disabled=!!active;$('outBtn').disabled=!active;$('inBtn').style.opacity=active?.5:1;$('outBtn').style.opacity=active?1:.5;
-let total=records.reduce((a,r)=>a+r.hours,0),pay=records.reduce((a,r)=>a+r.pay,0);$('sumHours').textContent=total.toFixed(2)+' ชม.';$('sumPay').textContent=money(pay);renderCalendar();renderSelectedEntries()}
+let total=records.reduce((a,r)=>a+r.hours,0),pay=records.reduce((a,r)=>a+r.pay,0);$('sumHours').textContent=total.toFixed(2)+' ชม.';$('sumPay').textContent=money(pay);renderCalendar();renderSelectedEntries();renderMonthly()}
 $('prevMonth').onclick=()=>{calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()-1,1);renderCalendar()};
 $('nextMonth').onclick=()=>{calendarMonth=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth()+1,1);renderCalendar()};
-$('todayBtn').onclick=()=>{let n=new Date();selectedDay=new Date(n.getFullYear(),n.getMonth(),n.getDate());calendarMonth=new Date(n.getFullYear(),n.getMonth(),1);renderCalendar();renderSelectedEntries()};
+$('todayBtn').onclick=()=>{let n=new Date();selectedDay=new Date(n.getFullYear(),n.getMonth(),n.getDate());calendarMonth=new Date(n.getFullYear(),n.getMonth(),1);renderCalendar();renderSelectedEntries();renderMonthly()};
 function delRecord(id){if(confirm('ลบรายการนี้หรือไม่?')){records=records.filter(x=>x.id!==id);persist();render()}}
-$('saveSettings').onclick=()=>{settings={wage:+$('wage').value,normalHours:+$('normalHours').value,otRate:+$('otRate').value,nightExtra:+$('nightExtra').value,dayBreak:+$('dayBreak').value,nightBreak:+$('nightBreak').value};localStorage.setItem('mwt_settings',JSON.stringify(settings));sheetsUrl=($('sheetsUrl').value.trim()||DEFAULT_SHEETS_URL);localStorage.setItem('mwt_sheets_url',sheetsUrl);alert('บันทึกการตั้งค่าแล้ว');render()};
-for(let k of Object.keys(settings))$(k).value=settings[k];
+$('saveSettings').onclick=()=>{settings={wage:+$('wage').value,normalHours:+$('normalHours').value,otRate:+$('otRate').value,nightExtra:+$('nightExtra').value,dayBreak:+$('dayBreak').value,nightBreak:+$('nightBreak').value,incomeTax:Math.max(0,+$('incomeTax').value||0)};localStorage.setItem('mwt_settings',JSON.stringify(settings));sheetsUrl=$('sheetsUrl').value.trim();localStorage.setItem('mwt_sheets_url',sheetsUrl);alert('บันทึกการตั้งค่าแล้ว');render()};
+for(let k of Object.keys(settings))if($(k))$(k).value=settings[k];
 $('sheetsUrl').value=sheetsUrl;
 const lastSync=localStorage.getItem('mwt_last_sheets_sync');if(lastSync)$('sheetsSyncStatus').textContent='ส่งคำขอซิงก์ล่าสุด: '+new Date(lastSync).toLocaleString('th-TH');
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));b.classList.add('active');$('historyPanel').classList.toggle('hidden',b.dataset.tab!=='history');$('settingsPanel').classList.toggle('hidden',b.dataset.tab!=='settings')});
